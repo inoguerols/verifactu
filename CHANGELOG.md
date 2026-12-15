@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.4](https://github.com/inoguerols/verifactu/compare/verifactu-v1.5.3...verifactu-v1.5.4) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** actualizar dependencias con avisos de seguridad ([#17](https://github.com/inoguerols/verifactu/issues/17)) ([66712ad](https://github.com/inoguerols/verifactu/commit/66712ad5c63c69ad0e61dd60b53ee18e1d564301))
+
 ## [1.5.3](https://github.com/inoguerols/verifactu/compare/verifactu-v1.5.2...verifactu-v1.5.3) (2026-09-21)
 
 
