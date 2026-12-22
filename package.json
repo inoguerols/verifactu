@@ -56,7 +56,7 @@
     "qrcode": "^1.5.4",
     "xadesjs": "^2.6.8",
     "xml-core": "^1.2.6",
-    "xmldsigjs": "^2.8.8",
+    "xmldsigjs": "^3.1.0",
     "xpath": "^0.0.34"
   },
   "optionalDependencies": {
