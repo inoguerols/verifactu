@@ -54,7 +54,7 @@
     "@xmldom/xmldom": "^0.9.12",
     "fast-xml-parser": "^5.12.1",
     "qrcode": "^1.5.4",
-    "xadesjs": "^2.6.8",
+    "xadesjs": "^3.1.0",
     "xml-core": "^1.2.6",
     "xmldsigjs": "^2.8.8",
     "xpath": "^0.0.34"
