@@ -19,7 +19,8 @@ librería open source `verifactu`.
 - La factura lleva **QR de cotejo AEAT** + **leyenda** "VERI*FACTU".
 - Dos modalidades: **VERI*FACTU** (envío inmediato a AEAT, sin firma por
   registro) y **no VERI*FACTU** (local, con **firma XAdES**).
-- Obligación vigente: sociedades 1-ene-2027, resto 1-jul-2027 (RD-ley 15/2025).
+- Plazo vigente: sistemas adaptados **antes del 6-oct-2028**, sociedades y resto
+  de obligados (RD-ley 43/2026; sustituye las fechas de 2027 del RD-ley 15/2025).
 
 ## Flujo de integración
 1. `npm i @inoguerols/verifactu`.

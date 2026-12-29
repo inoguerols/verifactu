@@ -262,8 +262,9 @@ las especificaciones oficiales y el entorno de pruebas de la AEAT.
 El cumplimiento está verificado a nivel de formato/huella/QR/XSD **y** end-to-end
 contra el **entorno de pruebas** de la AEAT. Para el **envío real en producción**
 de una sociedad necesitarás un **certificado de representante** o apoderamiento.
-Fechas de obligatoriedad (RD-ley 15/2025): sociedades **1-ene-2027**, resto de
-obligados **1-jul-2027**.
+Plazo de adaptación: **antes del 6 de octubre de 2028** para todos los obligados,
+sociedades y autónomos ([RD-ley 43/2026](https://www.boe.es/eli/es/rdl/2026/11/24/43),
+que sustituye las fechas de 2027 del RD-ley 15/2025).
 
 ## Licencia
 
