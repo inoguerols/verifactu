@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0](https://github.com/inoguerols/verifactu/compare/verifactu-v1.5.3...verifactu-v1.6.0) (2026-12-29)
+
+
+### Features
+
+* cadena única de altas y anulaciones, QR no VERI*FACTU y subsanación ([#28](https://github.com/inoguerols/verifactu/issues/28)) ([a05d099](https://github.com/inoguerols/verifactu/commit/a05d099f36d8b5194ddb4fac385ee7f1c5b61b6b))
+
+
+### Bug Fixes
+
+* **deps:** actualizar dependencias con avisos de seguridad ([#17](https://github.com/inoguerols/verifactu/issues/17)) ([66712ad](https://github.com/inoguerols/verifactu/commit/66712ad5c63c69ad0e61dd60b53ee18e1d564301))
+* recuperar la compatibilidad con Node 18 ([#29](https://github.com/inoguerols/verifactu/issues/29)) ([d1bd63f](https://github.com/inoguerols/verifactu/commit/d1bd63f7e0f8dd8ea242a1a25146021867f79ea0))
+
 ## [1.5.3](https://github.com/inoguerols/verifactu/compare/verifactu-v1.5.2...verifactu-v1.5.3) (2026-09-21)
 
 
