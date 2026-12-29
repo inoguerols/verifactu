@@ -15,7 +15,10 @@ contrastar el PDF/XSD oficial (ver §4) antes de producción.
 - **RegistroAnulación** — 5 campos:
   `IDEmisorFacturaAnulada, NumSerieFacturaAnulada, FechaExpedicionFacturaAnulada,
   Huella, FechaHoraHusoGenRegistro`.
-- Primer registro de la serie: `Huella=` **vacío** (no hay semilla). `[CONFIRMADO]`
+- Primer registro de la cadena: `Huella=` **vacío** (no hay semilla). `[CONFIRMADO]`
+- **Una cadena por obligado tributario y SIF**, con altas y anulaciones mezcladas en
+  orden de generación y con independencia de la serie (FAQ AEAT, trazabilidad de los
+  SIF y sistemas VERI*FACTU). `[CONFIRMADO]`
 
 ### Vector oficial de prueba (verificado, ver tests/huella.test.ts)
 ```
@@ -30,12 +33,13 @@ IDEmisorFactura=89890001K&NumSerieFactura=12345678/G33&FechaExpedicionFactura=01
 ## 2. Código QR `[CONFIRMADO]`
 - URL cotejo: prod `https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR`
   (**`.gob.es`**, no `.es`), pruebas `https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR`.
+- Sistemas **NO VERI*FACTU**: mismos parámetros, servicio `ValidarQRNoVerifactu`.
 - Params en este orden: `nif, numserie, fecha, importe`. **URL-encoded en UTF-8**
   (`/`→`%2F`, espacio→`%20`, `&`→`%26`). `fecha` en **DD-MM-YYYY**; `importe` con
   **punto decimal**.
 - QR **ISO/IEC 18004** nivel de corrección **M**, tamaño **30–40 mm**, zona de
   silencio (quiet zone) **2 mm**.
-- Leyenda: `VERI*FACTU` (modo Veri*Factu) o
+- Leyenda, solo en facturas VERI*FACTU: `VERI*FACTU` o
   `Factura verificable en la sede electrónica de la AEAT`.
 - Fuente: `DetalleEspecificacTecnCodigoQRfactura.pdf` v0.5.0 (AEAT).
 

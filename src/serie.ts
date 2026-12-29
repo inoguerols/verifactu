@@ -1,9 +1,11 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { crearAlta } from './factura.js'
-import type { NuevaAlta } from './factura.js'
-import type { Encadenamiento, RegistroAlta } from './types.js'
+import { crearAlta, crearAnulacion } from './factura.js'
+import type { NuevaAlta, NuevaAnulacion } from './factura.js'
+import type { Encadenamiento, RegistroAlta, RegistroAnulacion } from './types.js'
 
-// Gestión del encadenamiento de series VeriFactu.
+// Gestión de la cadena de registros VeriFactu. La AEAT exige UNA cadena por obligado
+// tributario y sistema (SIF), con altas y anulaciones mezcladas en orden de generación
+// y sin separar por serie de facturación: `serie` es solo el nombre de la cadena.
 // SerieManager automatiza el eslabón previo para que el integrador no tenga
 // que rastrear huellas a mano: llama a anadirAlta y recibe el RegistroAlta sellado.
 
@@ -61,8 +63,8 @@ export class FicheroStore implements SerieStore {
 }
 
 /**
- * Gestiona el encadenamiento de una serie de facturas.
- * Llama a anadirAlta por cada nueva factura: calcula el Encadenamiento
+ * Gestiona una cadena de registros (una por obligado tributario y SIF; ver arriba).
+ * Llama a anadirAlta por cada factura y a anadirAnulacion por cada anulación: calcula el Encadenamiento
  * automáticamente (PrimerRegistro o RegistroAnterior) y persiste el eslabón.
  */
 export class SerieManager {
@@ -76,37 +78,38 @@ export class SerieManager {
   }
 
   async anadirAlta(n: Omit<NuevaAlta, 'Encadenamiento'>): Promise<RegistroAlta> {
+    return this.anadir((Encadenamiento) => crearAlta({ ...n, Encadenamiento }))
+  }
+
+  /** Anula una factura en la misma cadena que las altas. */
+  async anadirAnulacion(n: Omit<NuevaAnulacion, 'Encadenamiento'>): Promise<RegistroAnulacion> {
+    return this.anadir((Encadenamiento) => crearAnulacion({ ...n, Encadenamiento }))
+  }
+
+  // ponytail: serializa una instancia. Para varios procesos, el SerieStore debe
+  // ofrecer una operación atómica de lectura, cálculo y escritura.
+  private async anadir<T extends RegistroAlta | RegistroAnulacion>(
+    crear: (e: Encadenamiento) => T,
+  ): Promise<T> {
     const anterior = this.cola
     let liberar!: () => void
     this.cola = new Promise((resolve) => { liberar = resolve })
     await anterior
     try {
-      return await this.anadirAltaInterno(n)
+      const previo = await this.store.ultimo(this.serie)
+      const registro = crear(
+        previo === null ? { PrimerRegistro: 'S' } : { RegistroAnterior: { ...previo } },
+      )
+      await this.store.guardar(this.serie, {
+        IDEmisorFactura: registro.IDFactura.IDEmisorFactura,
+        NumSerieFactura: registro.IDFactura.NumSerieFactura,
+        FechaExpedicionFactura: registro.IDFactura.FechaExpedicionFactura,
+        // crearAlta/crearAnulacion siempre calculan Huella; el cast es seguro
+        Huella: registro.Huella as string,
+      })
+      return registro
     } finally {
       liberar()
     }
-  }
-
-  // ponytail: serializa una instancia. Para varios procesos, el SerieStore debe
-  // ofrecer una operación atómica de lectura, cálculo y escritura.
-  private async anadirAltaInterno(n: Omit<NuevaAlta, 'Encadenamiento'>): Promise<RegistroAlta> {
-    const previo = await this.store.ultimo(this.serie)
-
-    const encadenamiento: Encadenamiento =
-      previo === null
-        ? { PrimerRegistro: 'S' }
-        : { RegistroAnterior: { ...previo } }
-
-    const registro = crearAlta({ ...n, Encadenamiento: encadenamiento })
-
-    await this.store.guardar(this.serie, {
-      IDEmisorFactura: registro.IDFactura.IDEmisorFactura,
-      NumSerieFactura: registro.IDFactura.NumSerieFactura,
-      FechaExpedicionFactura: registro.IDFactura.FechaExpedicionFactura,
-      // crearAlta siempre calcula Huella; el cast es seguro
-      Huella: registro.Huella as string,
-    })
-
-    return registro
   }
 }

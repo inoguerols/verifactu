@@ -1,5 +1,7 @@
 import { computeHuellaAlta, computeHuellaAnulacion } from './huella.js'
+import { hoyDdMmYyyy } from './factura.js'
 import { validarNif } from './nif.js'
+import type { RegistroEnvio } from './soap.js'
 import type { DesgloseItem, Persona, RegistroAlta, RegistroAnulacion } from './types.js'
 
 // Verificador de cumplimiento VeriFactu: comprueba campos, formatos, desglose,
@@ -174,7 +176,8 @@ function checkCamposAlta(r: RegistroAlta, i: number, add: Add): void {
   } else {
     const fe = fechaEpoch(f.FechaExpedicionFactura)
     if (fe !== null) {
-      if (fe > Date.now()) add(i, 'error', 'fecha-futura', 'FechaExpedicionFactura no puede ser futura (AEAT 1112)')
+      // Se compara por día en hora española; en UTC, una factura de las 0:30 parecería futura.
+      if (fe > (fechaEpoch(hoyDdMmYyyy()) ?? Date.now())) add(i, 'error', 'fecha-futura', 'FechaExpedicionFactura no puede ser futura (AEAT 1112)')
       // El vector oficial AEAT usa 01-01-2024 (anterior al mínimo) → aviso, no error.
       if (fe < FECHA_MINIMA) add(i, 'warn', 'fecha-minima', 'FechaExpedicionFactura anterior al 28-10-2024 (AEAT 1152)')
     }
@@ -241,22 +244,50 @@ export function validarCamposAnulacion(registro: RegistroAnulacion): InformeCump
   return nuevoInforme(incidencias, 1)
 }
 
+/** Recalcula la huella de un registro; undefined si le faltan los datos de la factura. */
+function huellaDe(item: RegistroEnvio, huellaAnterior: string): string | undefined {
+  const r = 'alta' in item ? item.alta : item.anulacion
+  const f = r.IDFactura
+  if (!f?.IDEmisorFactura || !f.NumSerieFactura || !f.FechaExpedicionFactura) return undefined
+  if ('alta' in item)
+    return computeHuellaAlta({
+      IDEmisorFactura: f.IDEmisorFactura,
+      NumSerieFactura: f.NumSerieFactura,
+      FechaExpedicionFactura: f.FechaExpedicionFactura,
+      TipoFactura: item.alta.TipoFactura,
+      CuotaTotal: item.alta.CuotaTotal,
+      ImporteTotal: item.alta.ImporteTotal,
+      huellaAnterior,
+      FechaHoraHusoGenRegistro: r.FechaHoraHusoGenRegistro,
+    })
+  return computeHuellaAnulacion({
+    IDEmisorFacturaAnulada: f.IDEmisorFactura,
+    NumSerieFacturaAnulada: f.NumSerieFactura,
+    FechaExpedicionFacturaAnulada: f.FechaExpedicionFactura,
+    huellaAnterior,
+    FechaHoraHusoGenRegistro: r.FechaHoraHusoGenRegistro,
+  })
+}
+
 /**
- * Verifica una serie de registros de alta en el orden de la cadena.
- * `registros[0]` debe ser el primer registro de la serie (Huella anterior vacía).
+ * Verifica la cadena completa de un sistema (SIF): altas y anulaciones mezcladas, en
+ * el orden en que se generaron, como exige la AEAT (una cadena por obligado y SIF).
+ * El primer elemento debe ser el primer registro de la cadena (huella anterior vacía).
  */
-export function lint(registros: RegistroAlta[]): InformeCumplimiento {
+export function lintCadena(registros: RegistroEnvio[]): InformeCumplimiento {
   const incidencias: Incidencia[] = []
   const add: Add = (index, nivel, code, message) => incidencias.push({ index, nivel, code, message })
 
   if (registros.length === 0) add(-1, 'warn', 'serie-vacia', 'No hay registros que verificar')
 
   let huellaAnterior = ''
-  registros.forEach((r, i) => {
-    checkCamposAlta(r, i, add)
+  let previa: RegistroAlta['IDFactura'] | undefined
+  registros.forEach((item, i) => {
+    if ('alta' in item) checkCamposAlta(item.alta, i, add)
+    else checkCamposAnulacion(item.anulacion, i, add)
+    const r = 'alta' in item ? item.alta : item.anulacion
 
     // -- encadenamiento declarado (contra la huella LEGÍTIMA del registro previo) --
-    const f = r.IDFactura
     const enc = r.Encadenamiento
     if (!enc || typeof enc !== 'object') {
       add(i, 'error', 'falta-encadenamiento', 'Falta Encadenamiento')
@@ -267,33 +298,18 @@ export function lint(registros: RegistroAlta[]): InformeCumplimiento {
       add(i, 'error', 'encadenamiento-anterior', 'Falta Encadenamiento.RegistroAnterior')
     } else {
       const ant = enc.RegistroAnterior
-      const prev = registros[i - 1]
       if (ant.Huella !== huellaAnterior)
         add(i, 'error', 'encadenamiento-huella', 'La Huella referida en Encadenamiento.RegistroAnterior no coincide con la del registro previo')
       if (
-        prev &&
-        (ant.IDEmisorFactura !== prev.IDFactura?.IDEmisorFactura ||
-          ant.NumSerieFactura !== prev.IDFactura?.NumSerieFactura ||
-          ant.FechaExpedicionFactura !== prev.IDFactura?.FechaExpedicionFactura)
+        ant.IDEmisorFactura !== previa?.IDEmisorFactura ||
+        ant.NumSerieFactura !== previa?.NumSerieFactura ||
+        ant.FechaExpedicionFactura !== previa?.FechaExpedicionFactura
       )
         add(i, 'error', 'encadenamiento-identidad', 'RegistroAnterior no identifica correctamente la factura previa')
     }
 
     // -- huella propia: recálculo e integridad --
-    let huellaLegitima: string | undefined
-    const puedeRecalcular = !!(f?.IDEmisorFactura && f?.NumSerieFactura && f?.FechaExpedicionFactura)
-    if (puedeRecalcular) {
-      huellaLegitima = computeHuellaAlta({
-        IDEmisorFactura: f.IDEmisorFactura,
-        NumSerieFactura: f.NumSerieFactura,
-        FechaExpedicionFactura: f.FechaExpedicionFactura,
-        TipoFactura: r.TipoFactura,
-        CuotaTotal: r.CuotaTotal,
-        ImporteTotal: r.ImporteTotal,
-        huellaAnterior,
-        FechaHoraHusoGenRegistro: r.FechaHoraHusoGenRegistro,
-      })
-    }
+    const huellaLegitima = huellaDe(item, huellaAnterior)
     if (!r.Huella) {
       add(i, 'error', 'falta-huella', 'Falta Huella')
     } else if (!RE_HUELLA.test(r.Huella)) {
@@ -304,56 +320,18 @@ export function lint(registros: RegistroAlta[]): InformeCumplimiento {
 
     // Avanzar SOLO con la huella legítima recalculada (nunca la almacenada).
     if (huellaLegitima) huellaAnterior = huellaLegitima
+    previa = r.IDFactura
   })
 
   return nuevoInforme(incidencias, registros.length)
 }
 
-/**
- * Verifica una serie de registros de ANULACIÓN encadenados. La huella de cada
- * anulación se recalcula a partir de la factura anulada (IDFactura) y la huella
- * anterior, con la cadena canónica de anulación.
- */
+/** Verifica una cadena que solo contiene altas. Si hay anulaciones, usa `lintCadena`. */
+export function lint(registros: RegistroAlta[]): InformeCumplimiento {
+  return lintCadena(registros.map((alta) => ({ alta })))
+}
+
+/** Verifica una cadena que solo contiene anulaciones. La cadena real mezcla altas: usa `lintCadena`. */
 export function lintAnulaciones(registros: RegistroAnulacion[]): InformeCumplimiento {
-  const incidencias: Incidencia[] = []
-  const add: Add = (index, nivel, code, message) => incidencias.push({ index, nivel, code, message })
-
-  if (registros.length === 0) add(-1, 'warn', 'serie-vacia', 'No hay registros que verificar')
-
-  let huellaAnterior = ''
-  registros.forEach((r, i) => {
-    checkCamposAnulacion(r, i, add)
-
-    const f = r.IDFactura
-    const enc = r.Encadenamiento
-    if (!enc || typeof enc !== 'object') {
-      add(i, 'error', 'falta-encadenamiento', 'Falta Encadenamiento')
-    } else if (i === 0) {
-      if (!('PrimerRegistro' in enc) || enc.PrimerRegistro !== 'S')
-        add(i, 'error', 'encadenamiento-primero', 'El primer registro debe declarar PrimerRegistro = "S"')
-    } else if (!('RegistroAnterior' in enc)) {
-      add(i, 'error', 'encadenamiento-anterior', 'Falta Encadenamiento.RegistroAnterior')
-    } else if (enc.RegistroAnterior.Huella !== huellaAnterior) {
-      add(i, 'error', 'encadenamiento-huella', 'La Huella de RegistroAnterior no coincide con la del registro previo')
-    }
-
-    let huellaLegitima: string | undefined
-    if (f?.IDEmisorFactura && f?.NumSerieFactura && f?.FechaExpedicionFactura) {
-      huellaLegitima = computeHuellaAnulacion({
-        IDEmisorFacturaAnulada: f.IDEmisorFactura,
-        NumSerieFacturaAnulada: f.NumSerieFactura,
-        FechaExpedicionFacturaAnulada: f.FechaExpedicionFactura,
-        huellaAnterior,
-        FechaHoraHusoGenRegistro: r.FechaHoraHusoGenRegistro,
-      })
-    }
-    if (!r.Huella) add(i, 'error', 'falta-huella', 'Falta Huella')
-    else if (!RE_HUELLA.test(r.Huella)) add(i, 'error', 'huella-formato', `Huella debe ser SHA-256 hex (64): "${r.Huella}"`)
-    else if (huellaLegitima && huellaLegitima !== r.Huella)
-      add(i, 'error', 'cadena-rota', 'La Huella no coincide con el recálculo (registro alterado o cadena rota)')
-
-    if (huellaLegitima) huellaAnterior = huellaLegitima
-  })
-
-  return nuevoInforme(incidencias, registros.length)
+  return lintCadena(registros.map((anulacion) => ({ anulacion })))
 }

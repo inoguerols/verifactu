@@ -18,14 +18,16 @@ librería open source `verifactu`.
   el cálculo de la siguiente) → inalterabilidad.
 - La factura lleva **QR de cotejo AEAT** + **leyenda** "VERI*FACTU".
 - Dos modalidades: **VERI*FACTU** (envío inmediato a AEAT, sin firma por
-  registro) y **no VERI*FACTU** (local, con **firma XAdES**).
+  registro) y **no VERI*FACTU** (local, con **firma XAdES**; `firmarRegistro` aún no
+  cumple la especificación de la AEAT: no la uses en producción).
 - Obligación vigente: sociedades 1-ene-2027, resto 1-jul-2027 (RD-ley 15/2025).
 
 ## Flujo de integración
 1. `npm i @inoguerols/verifactu`.
 2. Localiza dónde el código **expide** facturas (numeración de serie + importe).
 3. En ese punto: construir `RegistroAlta`, calcular huella encadenada (usar la
-   huella del último registro de la serie), persistirla, y renderizar el QR +
+   huella del último registro de la **cadena**: una por obligado y SIF, con altas y
+   anulaciones juntas, no una por serie), persistirla, y renderizar el QR +
    leyenda en la factura/PDF.
 4. Operaciones exentas de IVA (p.ej. sanidad, art. 20 LIVA) → desglose como
    **operación exenta**, no como cuota.

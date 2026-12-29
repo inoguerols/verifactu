@@ -32,7 +32,9 @@ alterar ni borrar sin que quede rastro. El mecanismo, paso a paso:
    SHA-256** sobre sus campos **más la huella del registro anterior**. Los registros
    quedan así **encadenados**: si alguien altera o elimina una factura del pasado, las
    huellas posteriores dejan de cuadrar y la manipulación se detecta. El primer registro
-   de la serie usa huella anterior vacía.
+   de la cadena usa huella anterior vacía. Hay **una sola cadena por obligado tributario y
+   sistema (SIF)**, con altas y anulaciones mezcladas en el orden en que se generan,
+   **sin separarlas por serie de facturación**.
 3. **QR de cotejo.** Cada factura lleva un **código QR** con una URL a la AEAT y la
    leyenda «VERI\*FACTU». Quien la recibe puede escanearlo y comprobar que está declarada.
 4. **Dos formas de cumplir:**
@@ -41,6 +43,8 @@ alterar ni borrar sin que quede rastro. El mecanismo, paso a paso:
      no es obligatoria.
    - **No Veri\*Factu** — no remites en tiempo real, pero **conservas** los registros y los
      **firmas con XAdES** para garantizar su integridad, a disposición de la AEAT.
+     ⚠️ `firmarRegistro` **todavía no cumple la especificación de la AEAT**: ver
+     [Limitaciones](#limitaciones-conocidas).
 5. **Inalterabilidad, trazabilidad y conservación** son los principios que el sistema debe
    garantizar de extremo a extremo.
 
@@ -70,7 +74,7 @@ TypeScript, **independiente** y con **verificador de cumplimiento**.
 ## Instalación
 
 ```bash
-npm i @inoguerols/verifactu        # publicada en npm (latest: 1.5.0)
+npm i @inoguerols/verifactu        # publicada en npm
 npm i github:inoguerols/verifactu  # o directamente desde GitHub
 ```
 
@@ -135,6 +139,7 @@ if (!informe.ok) throw new Error('no cumple: ' + JSON.stringify(informe.incidenc
 
 // 4) QR de cotejo (SVG) + validación de NIF
 const svg = await qrSvg({ nif: 'B00000000', numserie: 'A/100', fecha: '10-06-2026', importe: '121.00' })
+// En un sistema NO Veri*Factu la URL de cotejo es otra: qrSvg({...}, 'produccion', 'no-verifactu')
 validarNif('B00000000') // true (dígito de control DNI/NIE/CIF)
 
 // 5a) Modo Veri*Factu: serializar y remitir por TLS mutuo
@@ -163,10 +168,11 @@ Para no encadenar huellas ni sellar la hora a mano, usa `crearAlta` y `SerieMana
 lo que evita el error AEAT 2004):
 
 ```ts
-import { SerieManager, FicheroStore } from '@inoguerols/verifactu'
+import { SerieManager, FicheroStore, lintCadena } from '@inoguerols/verifactu'
 
-const serie = new SerieManager({ serie: 'A', store: new FicheroStore('.verifactu.json') })
-const registro = await serie.anadirAlta({
+// `serie` es el nombre de la CADENA: usa una por obligado tributario y SIF, no una por serie de facturación.
+const cadena = new SerieManager({ serie: 'mi-sif', store: new FicheroStore('.verifactu.json') })
+const registro = await cadena.anadirAlta({
   IDEmisorFactura: 'B00000000', NumSerieFactura: 'A/100',
   NombreRazonEmisor: 'CLINICA DEMO SL', DescripcionOperacion: 'Consulta',
   Destinatarios: [{ NombreRazon: 'Cliente SL', NIF: '12345678Z' }],
@@ -174,6 +180,12 @@ const registro = await serie.anadirAlta({
   CuotaTotal: '21.00', ImporteTotal: '121.00', SistemaInformatico,
 })
 // registro ya viene encadenado, con la hora actual y la Huella calculada.
+
+// Las anulaciones van en la misma cadena:
+const anulacion = await cadena.anadirAnulacion({ IDFactura: registro.IDFactura, SistemaInformatico })
+
+// Y se verifican juntas, en orden de generación:
+lintCadena([{ alta: registro }, { anulacion }])
 ```
 
 `SerieManager` serializa las llamadas concurrentes de una misma instancia. Para
@@ -252,6 +264,15 @@ Devuelve `{ ok, errores, avisos, incidencias[] }`; el CLI sale con código 1 si 
 La base técnica (formato canónico, vector oficial de prueba y fuentes AEAT) está
 en [`spec/SPEC.md`](./spec/SPEC.md). Playground online:
 <https://inoguerols.github.io/verifactu/>.
+
+## Limitaciones conocidas
+
+- **Firma XAdES (modo No Veri\*Factu): no usar en producción.** La AEAT pide que cada
+  registro lleve su propia firma **dentro** de `RegistroAlta`/`RegistroAnulacion` y con
+  la política de firma de la AGE (XAdES-EPES). `firmarRegistro` firma el envío completo,
+  inserta la firma en la raíz (el resultado no valida contra el XSD) y genera XAdES-BES
+  salvo que se le pase una política. No afecta al modo Veri\*Factu, que no exige firma.
+- **Registro de eventos** (obligatorio en el modo No Veri\*Factu): no está implementado.
 
 ## Aviso legal
 
