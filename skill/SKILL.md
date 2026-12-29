@@ -18,8 +18,7 @@ librería open source `verifactu`.
   el cálculo de la siguiente) → inalterabilidad.
 - La factura lleva **QR de cotejo AEAT** + **leyenda** "VERI*FACTU".
 - Dos modalidades: **VERI*FACTU** (envío inmediato a AEAT, sin firma por
-  registro) y **no VERI*FACTU** (local, con **firma XAdES**; `firmarRegistro` aún no
-  cumple la especificación de la AEAT: no la uses en producción).
+  registro) y **no VERI*FACTU** (local, con **firma XAdES**).
 - Obligación vigente: sociedades 1-ene-2027, resto 1-jul-2027 (RD-ley 15/2025).
 
 ## Flujo de integración
@@ -47,4 +46,6 @@ fallo y cómo corregirlo.
 ## No hagas
 - No inventes el formato de la huella: usa `computeHuella` de la librería, que
   sigue el formato canónico AEAT contrastado con los vectores oficiales.
+- No uses `firmarRegistro` en producción: aún no cumple la especificación de firma
+  de la AEAT (ver «Limitaciones conocidas» en el README).
 - No envíes a producción de la AEAT sin pasar antes por el entorno de pruebas.
