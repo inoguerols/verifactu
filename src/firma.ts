@@ -80,7 +80,7 @@ export async function firmarRegistro(
   return Stringify(xml)
 }
 
-/** Verifica la firma de un XML firmado (roundtrip para tests). */
+/** Verifica la firma de un XML firmado. Devuelve false si falta o si el contenido se ha alterado. */
 export async function verificarFirma(xmlFirmado: string): Promise<boolean> {
   init()
   const xml = xadesjs.Parse(xmlFirmado)
@@ -89,5 +89,10 @@ export async function verificarFirma(xmlFirmado: string): Promise<boolean> {
   if (sig === undefined || sig === null) return false
   const signed = new xadesjs.SignedXml(xml)
   signed.LoadXml(sig)
-  return signed.Verify()
+  try {
+    return await signed.Verify()
+  } catch {
+    // xmldsigjs lanza, en vez de devolver false, cuando el digest no cuadra.
+    return false
+  }
 }

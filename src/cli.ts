@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { firmarRegistro } from './firma.js'
 import { computeHuellaAlta, computeHuellaAnulacion } from './huella.js'
-import { lint } from './lint.js'
+import { lintCadena } from './lint.js'
 import {
   type ConsultaFiltro,
   type Credencial,
@@ -19,7 +19,7 @@ import type { Cabecera, RegistroAlta, RegistroAnulacion } from './types.js'
 import { xmlLote, xmlRegistroAlta, xmlRegistroAnulacion } from './xml.js'
 
 // CLI verifactu:
-//   verifactu lint <serie.json>                 verifica una serie de altas
+//   verifactu lint <serie.json>                 verifica la cadena (altas y {alta}|{anulacion})
 //   verifactu enviar <envio.json> [cert] [--prod] [--dry-run]   remite (TLS mutuo)
 //   verifactu firmar <envio.json> --cert c.pem --key k.pem      firma XAdES (No Veri*Factu)
 //   verifactu consultar <consulta.json> [cert] [--prod] [--dry-run]
@@ -137,9 +137,11 @@ function xmlDeItems(cabecera: Cabecera, items: RegistroEnvio[]): string {
 
 async function main(): Promise<number> {
   if (cmd === 'lint') {
-    const registros = leerJson<RegistroAlta[]>(argv[1])
-    if (!Array.isArray(registros)) die('el JSON debe ser un array de registros de alta', 66)
-    const informe = lint(registros)
+    const registros = leerJson<Array<RegistroAlta | RegistroEnvio>>(argv[1])
+    if (!Array.isArray(registros)) die('el JSON debe ser un array de altas o de {alta}|{anulacion}', 66)
+    const informe = lintCadena(
+      registros.map((r) => ('alta' in r || 'anulacion' in r ? r : { alta: r })),
+    )
     for (const x of informe.incidencias) {
       const donde = x.index >= 0 ? `#${x.index}` : 'serie'
       console.error(`[${x.nivel}] ${donde} ${x.code}: ${x.message}`)

@@ -49,14 +49,15 @@ server.tool(
     fecha: z.string().describe('Fecha de expedición, DD-MM-YYYY'),
     importe: z.string().describe('Importe total, separador decimal punto'),
     entorno: z.enum(['produccion', 'pruebas']).optional().describe('Entorno AEAT (def: produccion)'),
+    modo: z.enum(['verifactu', 'no-verifactu']).optional().describe('Modalidad del sistema emisor (def: verifactu)'),
     svg: z.boolean().optional().describe('Si true, incluye también el SVG del QR'),
   },
   async (args) => {
-    const { nif, numserie, fecha, importe, entorno = 'produccion', svg } = args
+    const { nif, numserie, fecha, importe, entorno = 'produccion', modo = 'verifactu', svg } = args
     const params = { nif, numserie, fecha, importe }
-    const url = qrUrl(params, entorno)
+    const url = qrUrl(params, entorno, modo)
     if (!svg) return { content: [{ type: 'text', text: url }] }
-    return { content: [{ type: 'text', text: url }, { type: 'text', text: await qrSvg(params, entorno) }] }
+    return { content: [{ type: 'text', text: url }, { type: 'text', text: await qrSvg(params, entorno, modo) }] }
   },
 )
 

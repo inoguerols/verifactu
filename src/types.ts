@@ -98,6 +98,10 @@ export interface RegistroAlta {
   /** Referencia externa libre del emisor (máx 60). */
   RefExterna?: string
   NombreRazonEmisor: string
+  /** 'S' si corrige un registro anterior de la misma factura. */
+  Subsanacion?: 'S' | 'N'
+  /** Rechazo previo de la AEAT; 'X' (solo con Subsanacion='S') si el registro no existe en la AEAT. */
+  RechazoPrevio?: 'S' | 'N' | 'X'
   TipoFactura: TipoFactura
   /** 'S' sustitutiva / 'I' incremental — obligatorio en rectificativas R1-R5. */
   TipoRectificativa?: 'S' | 'I'
@@ -136,6 +140,10 @@ export interface RegistroAnulacion {
   IDVersion: string
   IDFactura: IDFactura
   RefExterna?: string
+  /** 'S' si la factura que se anula no consta en la AEAT. */
+  SinRegistroPrevio?: 'S' | 'N'
+  /** 'S' si la AEAT rechazó una anulación anterior. */
+  RechazoPrevio?: 'S' | 'N'
   Encadenamiento: Encadenamiento
   SistemaInformatico: SistemaInformatico
   FechaHoraHusoGenRegistro: string

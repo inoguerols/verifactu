@@ -55,3 +55,8 @@ test('verificarFirma valida la firma recién generada (roundtrip)', async () => 
 test('verificarFirma devuelve false si no hay firma', async () => {
   expect(await verificarFirma(REG)).toBe(false)
 })
+
+test('verificarFirma devuelve false si el contenido firmado se altera', async () => {
+  const out = await firmarRegistro(REG, await credencialTest())
+  expect(await verificarFirma(out.replace('hola', 'adios'))).toBe(false)
+})

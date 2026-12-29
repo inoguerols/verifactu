@@ -166,6 +166,8 @@ function regAltaInner(r: RegistroAlta): string {
     idFactura(r.IDFactura) +
     el('RefExterna', r.RefExterna) +
     el('NombreRazonEmisor', r.NombreRazonEmisor) +
+    el('Subsanacion', r.Subsanacion) +
+    el('RechazoPrevio', r.RechazoPrevio) +
     el('TipoFactura', r.TipoFactura) +
     el('TipoRectificativa', r.TipoRectificativa) +
     facturasRectificadas +
@@ -194,6 +196,9 @@ function regAnulacionInner(r: RegistroAnulacion): string {
     `<sf:RegistroAnulacion>` +
     el('IDVersion', r.IDVersion) +
     idFacturaAnulada(r.IDFactura) +
+    el('RefExterna', r.RefExterna) +
+    el('SinRegistroPrevio', r.SinRegistroPrevio) +
+    el('RechazoPrevio', r.RechazoPrevio) +
     encadenamiento(r.Encadenamiento) +
     sistemaInformatico(r.SistemaInformatico) +
     el('FechaHoraHusoGenRegistro', r.FechaHoraHusoGenRegistro) +
