@@ -50,7 +50,6 @@
     "validate:xsd": "xmllint --noout --schema spec/xsd/SuministroLR.xsd"
   },
   "dependencies": {
-    "@peculiar/webcrypto": "^1.7.1",
     "@xmldom/xmldom": "^0.9.12",
     "fast-xml-parser": "^5.12.1",
     "qrcode": "^1.5.4",
