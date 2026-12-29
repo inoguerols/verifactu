@@ -17,3 +17,20 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  # vitest no funciona en Node 18: se compila en Node 22 y se prueba dist/ en cada versión.
+  compat:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tests/compat.mjs

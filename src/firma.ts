@@ -1,10 +1,10 @@
 // Firma XAdES enveloped del registro de facturación, para el modo "No Veri*Factu"
 // (sin remisión en tiempo real a la AEAT): el RegFactuSistemaFacturacion debe ir
-// firmado electrónicamente. Usa xadesjs sobre @peculiar/webcrypto.
+// firmado electrónicamente. Usa xadesjs sobre el WebCrypto nativo de Node.
 // En Node hay que registrar las dependencias DOM de xml-core (no hay DOMParser global).
+import { webcrypto } from 'node:crypto'
 import * as xadesjs from 'xadesjs'
 import { Stringify } from 'xmldsigjs'
-import { Crypto } from '@peculiar/webcrypto'
 import { setNodeDependencies } from 'xml-core'
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom'
 import * as xpath from 'xpath'
@@ -12,14 +12,12 @@ import * as xpath from 'xpath'
 const ALG = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' } as const
 const NS_DS = 'http://www.w3.org/2000/09/xmldsig#'
 
-let cryptoEngine: Crypto | undefined
-function init(): Crypto {
-  if (cryptoEngine === undefined) {
-    setNodeDependencies({ DOMParser, XMLSerializer, xpath })
-    cryptoEngine = new Crypto()
-    xadesjs.Application.setEngine('nodejs', cryptoEngine)
-  }
-  return cryptoEngine
+let iniciado = false
+function init(): void {
+  if (iniciado) return
+  setNodeDependencies({ DOMParser, XMLSerializer, xpath })
+  xadesjs.Application.setEngine('nodejs', webcrypto as unknown as Crypto)
+  iniciado = true
 }
 
 /** Cuerpo base64 (DER) de un bloque PEM (cert o clave), sin cabeceras ni espacios. */
@@ -52,8 +50,8 @@ export async function firmarRegistro(
   cred: { cert: string | Buffer; key: string | Buffer },
   opts?: { policy?: PoliticaFirma },
 ): Promise<string> {
-  const crypto = init()
-  const privateKey = await crypto.subtle.importKey(
+  init()
+  const privateKey = await webcrypto.subtle.importKey(
     'pkcs8',
     Buffer.from(pemBody(cred.key), 'base64'),
     ALG,

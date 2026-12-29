@@ -1,6 +1,6 @@
 import 'reflect-metadata'
+import { webcrypto } from 'node:crypto'
 import { expect, test } from 'vitest'
-import { Crypto } from '@peculiar/webcrypto'
 import * as x509 from '@peculiar/x509'
 import { firmarRegistro, verificarFirma } from '../src/firma.js'
 
@@ -13,7 +13,7 @@ function pem(der: ArrayBuffer, label: string): string {
 
 // Genera un par RSA + certificado autofirmado en tiempo de test (determinista, sin red).
 async function credencialTest(): Promise<{ cert: string; key: string }> {
-  const crypto = new Crypto()
+  const crypto = webcrypto as unknown as Crypto
   x509.cryptoProvider.set(crypto)
   const keys = await crypto.subtle.generateKey(
     { ...ALG, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) },
